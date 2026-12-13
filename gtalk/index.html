@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>G-Talk | ゲイ専用ランダムチャット</title>
+<style>
+  :root {
+    --outer-bg: #07080b;
+    --bg: #0f1117;
+    --card: #1a1d27;
+    --card-light: #252936;
+    --primary: #6366f1;
+    --primary-hover: #4f46e5;
+    --accent: #ec4899;
+    --online: #22c55e;
+    --text: #f3f4f6;
+    --text-muted: #9ca3af;
+    --danger: #ef4444;
+    --border: #2e3344;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  
+  body {
+    background: var(--outer-bg);
+    color: var(--text);
+    height: 100dvh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+  }
+  
+  .app-container {
+    background: var(--bg);
+    width: 100%;
+    max-width: 430px;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 0 30px rgba(0, 0, 0, 0.7);
+  }
+
+  @media (min-width: 431px) {
+    .app-container {
+      height: 94dvh;
+      max-height: 850px;
+      border-radius: 28px;
+      border: 1px solid var(--border);
+    }
+  }
+  
+  .screen { display: none; flex-direction: column; height: 100%; width: 100%; padding: 20px 18px; overflow-y: auto; }
+  .screen.active { display: flex; }
+
+  .online-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(34, 197, 94, 0.12);
+    border: 1px solid rgba(34, 197, 94, 0.3);
+    color: var(--online);
+    font-size: 0.78rem;
+    font-weight: bold;
+    padding: 3px 9px;
+    border-radius: 20px;
+    flex-shrink: 0;
+  }
+  .online-dot {
+    width: 7px;
+    height: 7px;
+    background: var(--online);
+    border-radius: 50%;
+    box-shadow: 0 0 6px var(--online);
+  }
+  
+  .age-box { margin: auto; background: var(--card); padding: 26px 20px; border-radius: 20px; border: 1px solid var(--border); text-align: center; }
+  .age-box h1 { font-size: 1.35rem; margin-bottom: 10px; color: #fff; }
+  .age-box p { font-size: 0.88rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 16px; }
+  .rule-box { background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 12px; padding: 12px; margin-bottom: 20px; text-align: left; font-size: 0.8rem; color: #fca5a5; line-height: 1.55; }
+  
+  .btn { width: 100%; padding: 15px; border: none; border-radius: 14px; font-size: 0.98rem; font-weight: bold; cursor: pointer; transition: 0.15s; }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-sub { background: var(--card-light); color: var(--text-muted); margin-top: 10px; font-size: 0.88rem; }
+
+  .header-top { display: flex; justify-content: space-between; align-items: center; padding: 4px 0 16px; }
+  .header-title h2 { font-size: 1.2rem; margin-bottom: 2px; }
+  .header-title span { font-size: 0.76rem; color: var(--text-muted); }
+
+  .form-group { margin-bottom: 18px; }
+  .form-group label { display: block; font-size: 0.82rem; color: var(--text-muted); margin-bottom: 8px; font-weight: bold; }
+  input[type="text"] { width: 100%; padding: 13px 14px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; color: #fff; font-size: 16px; outline: none; }
+  input[type="text"]:focus { border-color: var(--primary); }
+  
+  .chip-group { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { padding: 9px 14px; background: var(--card); border: 1px solid var(--border); border-radius: 20px; font-size: 0.84rem; color: var(--text-muted); cursor: pointer; user-select: none; }
+  .chip.selected { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: bold; }
+  .chip.r18.selected { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .waiting-box { margin: auto; text-align: center; padding: 0 16px; }
+  .spinner { width: 48px; height: 48px; border: 4px solid var(--card-light); border-top-color: var(--primary); border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 20px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #screen-chat { padding: 0; overflow: hidden; }
+  .chat-header { background: var(--card); padding: 11px 12px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-shrink: 0; }
+  .partner-info { min-width: 0; flex: 1; }
+  .partner-info h3 { font-size: 0.86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+  .partner-meta { display: flex; align-items: center; gap: 5px; }
+  .partner-tag { display: inline-block; font-size: 0.68rem; color: var(--accent); background: rgba(236,72,153,0.15); padding: 2px 7px; border-radius: 10px; }
+  .header-actions { display: flex; gap: 5px; flex-shrink: 0; }
+  .btn-sm { padding: 7px 9px; border-radius: 9px; border: none; font-size: 0.74rem; font-weight: bold; cursor: pointer; }
+  .btn-next { background: var(--primary); color: #fff; }
+  .btn-next.confirm { background: #f59e0b; color: #000; }
+  .btn-report { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+  .btn-leave { background: var(--card-light); color: var(--text-muted); }
+
+  .chat-messages { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 80%; padding: 10px 14px; border-radius: 16px; font-size: 0.93rem; line-height: 1.45; word-break: break-word; }
+  .msg.partner { align-self: flex-start; background: var(--card-light); border-bottom-left-radius: 4px; }
+  .msg.me { align-self: flex-end; background: var(--primary); color: #fff; border-bottom-right-radius: 4px; }
+  .sys-msg { align-self: center; font-size: 0.75rem; color: var(--text-muted); background: rgba(255,255,255,0.05); padding: 6px 12px; border-radius: 12px; text-align: center; line-height: 1.4; }
+  .typing-indicator { font-size: 0.78rem; color: var(--text-muted); padding: 0 14px 6px; display: none; flex-shrink: 0; }
+
+  .block-alert { background: var(--danger); color: #fff; font-size: 0.78rem; padding: 8px 12px; text-align: center; display: none; font-weight: bold; flex-shrink: 0; }
+
+  .chat-input-area { background: var(--card); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); display: flex; gap: 8px; flex-shrink: 0; }
+  .chat-input-area input { flex: 1; padding: 10px 14px; border-radius: 20px; font-size: 16px; }
+  .btn-send { background: var(--primary); color: #fff; border: none; border-radius: 20px; padding: 0 16px; font-size: 0.9rem; font-weight: bold; cursor: pointer; flex-shrink: 0; }
+
+  /* 通報モーダル */
+  .modal-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.75);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    z-index: 100;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 20px 18px;
+    width: 100%;
+    max-width: 340px;
+  }
+  .modal-card h4 { font-size: 1.05rem; margin-bottom: 8px; color: #fff; }
+  .modal-card p { font-size: 0.78rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 14px; }
+  .report-option {
+    width: 100%;
+    text-align: left;
+    padding: 12px 14px;
+    background: var(--card-light);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-size: 0.88rem;
+    font-weight: bold;
+    margin-bottom: 8px;
+    cursor: pointer;
+  }
+  .report-option:active { background: rgba(239, 68, 68, 0.25); border-color: var(--danger); }
+</style>
+</head>
+<body>
+
+<div class="app-container">
+  <!-- 1. 年齢確認＆ルール画面 -->
+  <div id="screen-age" class="screen active">
+    <div class="age-box">
+      <h1>G-Talk へようこそ</h1>
+      <p>ゲイ・バイ男性専用の完全匿名・一期一会ランダムチャットです。</p>
+      <div class="rule-box">
+        <strong>【利用ルール】</strong><br>
+        ・18歳未満（高校生含む）の利用は固くお断りします。<br>
+        ・<strong>連絡先やSNSのID交換、違法薬物・犯罪に関わる書き込みは自動ブロック</strong>されます。<br>
+        ・通常時の会話履歴は保存されません（通報時のみ安全確認のため直近のログが送信されます）。
+      </div>
+      <button class="btn btn-primary" onclick="goScreen('screen-profile')">18歳以上です（同意して入室）</button>
+      <button class="btn btn-sub" onclick="alert('18歳未満の方はご利用いただけません。')">18歳未満です</button>
+    </div>
+  </div>
+
+  <!-- 2. プロフィール設定画面 -->
+  <div id="screen-profile" class="screen">
+    <div class="header-top">
+      <div class="header-title">
+        <h2>プロフィール設定</h2>
+        <span>登録不要・相手に表示されます</span>
+      </div>
+      <div class="online-badge" title="オンライン人数">
+        <span class="online-dot"></span>
+        <span class="online-num">24</span>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>ニックネーム（10文字以内）</label>
+      <input type="text" id="my-name" placeholder="例：たろう（未入力なら名無し）" maxlength="10">
+    </div>
+
+    <div class="form-group">
+      <label>年代</label>
+      <div class="chip-group" id="age-chips">
+        <div class="chip selected" onclick="selectChip(this, 'age')">10代後半</div>
+        <div class="chip" onclick="selectChip(this, 'age')">20代</div>
+        <div class="chip" onclick="selectChip(this, 'age')">30代</div>
+        <div class="chip" onclick="selectChip(this, 'age')">40代〜</div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>タイプ・ポジション</label>
+      <div class="chip-group" id="pos-chips">
+        <div class="chip selected" onclick="selectChip(this, 'pos')">指定なし</div>
+        <div class="chip" onclick="selectChip(this, 'pos')">タチ</div>
+        <div class="chip" onclick="selectChip(this, 'pos')">リバ</div>
+        <div class="chip" onclick="selectChip(this, 'pos')">ネコ</div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>話したいこと</label>
+      <div class="chip-group" id="tag-chips">
+        <div class="chip selected" onclick="selectChip(this, 'tag')">雑談・暇つぶし</div>
+        <div class="chip" onclick="selectChip(this, 'tag')">恋愛・悩み相談</div>
+        <div class="chip" onclick="selectChip(this, 'tag')">趣味・ゲーム</div>
+        <div class="chip" onclick="selectChip(this, 'tag')">寝落ちチャット</div>
+        <div class="chip r18" onclick="selectChip(this, 'tag')">R18</div>
+      </div>
+    </div>
+
+    <div style="margin-top: auto; padding-top: 12px;">
+      <button class="btn btn-primary" onclick="startMatching()">相手を探す（マッチング開始）</button>
+    </div>
+  </div>
+
+  <!-- 3. マッチング待機画面 -->
+  <div id="screen-waiting" class="screen">
+    <div class="waiting-box">
+      <div class="spinner"></div>
+      <h3 style="margin-bottom: 8px; font-size: 1.1rem;">話し相手を探しています...</h3>
+      <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 24px;">そのまま少しお待ちください</p>
+      <button class="btn btn-sub" style="width: 160px; margin: 0 auto;" onclick="cancelMatching()">キャンセル</button>
+    </div>
+  </div>
+
+  <!-- 4. チャット画面 -->
+  <div id="screen-chat" class="screen">
+    <div class="chat-header">
+      <div class="partner-info">
+        <h3 id="partner-name">相手（20代・リバ）</h3>
+        <div class="partner-meta">
+          <span class="partner-tag" id="partner-tag">雑談・暇つぶし</span>
+          <div class="online-badge" style="padding: 1px 7px; font-size: 0.72rem;" title="オンライン人数">
+            <span class="online-dot" style="width: 6px; height: 6px;"></span>
+            <span class="online-num">24</span>
+          </div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-next" class="btn-sm btn-next" onclick="handleNextPartner()">次へ</button>
+        <button class="btn-sm btn-report" onclick="openReportModal()">通報</button>
+        <button class="btn-sm btn-leave" onclick="leaveChat()">終了</button>
+      </div>
+    </div>
+
+    <div class="chat-messages" id="chat-messages"></div>
+    <div class="typing-indicator" id="typing">相手が入力中...</div>
+    
+    <div class="block-alert" id="block-alert">⚠️ 禁止ワード（連絡先・SNS・薬物・犯罪関連など）が含まれているため送信できません</div>
+
+    <div class="chat-input-area">
+      <input type="text" id="msg-input" placeholder="メッセージを入力..." onkeypress="if(event.key==='Enter') sendMessage()">
+      <button class="btn-send" onclick="sendMessage()">送信</button>
+    </div>
+
+    <!-- 通報モーダル -->
+    <div class="modal-overlay" id="report-modal">
+      <div class="modal-card">
+        <h4>相手を通報しますか？</h4>
+        <p>通報するとチャットが終了し、安全確認のため直近の会話ログが運営に送信されます。</p>
+        <button class="report-option" onclick="submitReport('連絡先・SNS誘導')">1. 連絡先・SNSのID誘導</button>
+        <button class="report-option" onclick="submitReport('薬物・犯罪・違法行為')">2. 薬物・犯罪・未成年関連</button>
+        <button class="report-option" onclick="submitReport('暴言・嫌がらせ・荒らし')">3. 暴言・嫌がらせ・スパム</button>
+        <button class="btn btn-sub" style="padding: 11px; margin-top: 4px;" onclick="closeReportModal()">キャンセル</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let myProfile = { name: '名無し', age: '10代後半', pos: '指定なし', tag: '雑談・暇つぶし' };
+  let matchTimer = null;
+  let nextConfirmTimer = null;
+  let isNextConfirmed = false;
+  let lastPartnerIndex = -1;
+  let recentLogs = []; // 通報時のみ送る直近の会話ログ（最大10件）
+
+  function updateOnlineCount(count) {
+    document.querySelectorAll('.online-num').forEach(el => {
+      el.innerText = count;
+    });
+  }
+
+  let dummyCount = 24;
+  setInterval(() => {
+    const diff = Math.floor(Math.random() * 5) - 2;
+    dummyCount = Math.max(5, dummyCount + diff);
+    updateOnlineCount(dummyCount);
+  }, 10000);
+
+  const dummyPartners = [
+    { name: 'ゆうき', age: '20代', pos: 'タチ', tag: '雑談・暇つぶし', firstMsg: 'はじめまして！今暇してる？' },
+    { name: 'れん', age: '20代', pos: 'ネコ', tag: '恋愛・悩み相談', firstMsg: 'こんばんは〜！よろしく！' },
+    { name: '名無し', age: '30代', pos: 'リバ', tag: '趣味・ゲーム', firstMsg: 'おっ、繋がった！どこ住み？' },
+    { name: 'そら', age: '10代後半', pos: '指定なし', tag: 'R18', firstMsg: 'R18ルーム来たね…どんな話したい？' }
+  ];
+
+  const dummyReplies = [
+    'そうなんだ！俺も似たような感じだよ笑',
+    'わかるわー、それめっちゃ思う！',
+    '普段は何して過ごすことが多いの？',
+    'なるほどね！ちなみに休みの日とか何してる？',
+    'いいじゃん！話合いそう！'
+  ];
+
+  function goScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function selectChip(el, type) {
+    el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('selected'));
+    el.classList.add('selected');
+    myProfile[type] = el.innerText;
+  }
+
+  function startMatching() {
+    const inputName = document.getElementById('my-name').value.trim();
+    myProfile.name = inputName ? inputName : '名無し';
+    goScreen('screen-waiting');
+
+    matchTimer = setTimeout(() => {
+      connectDummyPartner();
+    }, 1500);
+  }
+
+  function cancelMatching() {
+    clearTimeout(matchTimer);
+    goScreen('screen-profile');
+  }
+
+  function connectDummyPartner() {
+    let idx;
+    do {
+      idx = Math.floor(Math.random() * dummyPartners.length);
+    } while (idx === lastPartnerIndex && dummyPartners.length > 1);
+    lastPartnerIndex = idx;
+
+    const p = dummyPartners[idx];
+    const displayTag = myProfile.tag === 'R18' ? 'R18' : p.tag;
+
+    document.getElementById('partner-name').innerText = `${p.name}（${p.age}・${p.pos}）`;
+    document.getElementById('partner-tag').innerText = displayTag;
+    
+    recentLogs = []; // 新しい相手と繋がったらログをリセット
+    const msgBox = document.getElementById('chat-messages');
+    const r18Note = displayTag === 'R18' ? '<br>※18歳以上向けの話題エリアです。マナーを守って楽しんでね' : '';
+    msgBox.innerHTML = `<div class="sys-msg">「${p.name}」さんと繋がりました！<br>※連絡先交換・薬物・犯罪関連の書き込みは禁止です${r18Note}</div>`;
+    
+    resetNextButton();
+    goScreen('screen-chat');
+
+    setTimeout(() => {
+      addMessage(p.firstMsg, 'partner');
+    }, 800);
+  }
+
+  // ★ 連絡先交換 ＋ 薬物・犯罪関連ブロック機能 ★
+  function checkBlockedContent(text) {
+    const halfWidthLower = text
+      .replace(/[Ａ-Ｚａ-ｚ０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+      .toLowerCase();
+
+    const normalized = halfWidthLower.replace(/[\s ・\.\-_]/g, '');
+
+    // 1. 連絡先・SNS誘導ワード
+    const contactNgWords = [
+      'line', 'ライン', 'らいん', 'りね',
+      'twitter', 'ツイッター', 'ついったー',
+      'instagram', 'インスタ', 'いんすた',
+      'kakao', 'カカオ', 'かかお',
+      'discord', 'ディスコ', 'でぃすこ',
+      'id交換', 'id教え', 'あいでぃ', 'qrコード', '追加して', '検索して', 'カカオトーク',
+      'x垢', 'xアカ', 'xフォロー', 'xdm', 'xid', 'xの', 'xで', 'xは', 'x交換', 'x教え'
+    ];
+    for (let word of contactNgWords) {
+      if (normalized.includes(word)) return '⚠️ 連絡先やSNSのID交換・誘導は禁止されています';
+    }
+
+    // 単語として独立している「x」
+    if (/(?:^|[\s ・\.\-_:/@])x(?=$|[\s ・\.\-_:/@のてはをにがもで])/.test(halfWidthLower)) {
+      return '⚠️ 連絡先やSNSのID交換・誘導は禁止されています';
+    }
+
+    if (/@[a-zA-Z0-9_]{3,}/.test(halfWidthLower) ||
+        /(https?:\/\/|www\.|\.com|\.jp|\.net|\.me)/i.test(halfWidthLower) ||
+        /\d{4,}/.test(normalized)) {
+      return '⚠️ 連絡先やSNSのID、URL、連続した数字の送信は禁止されています';
+    }
+
+    // 2. 薬物・違法ドラッグ・犯罪関連ワード
+    const crimeDrugNgWords = [
+      // 薬物・隠語
+      '大麻', 'たいま', 'マリファナ', 'まりふぁな', 'ハッパ', 'はっぱ',
+      '覚醒剤', '覚せい剤', 'かくせいざい', 'シャブ', 'しゃぶ',
+      'コカイン', 'こかいん', 'ヘロイン', 'へろいん',
+      'mdma', 'エクスタシー', 'lsd', '違法薬物', '脱法ドラッグ', '危険ドラッグ',
+      'キメセク', 'きめせく', 'キメる', 'キメよう', 'ラッシュ', 'rush',
+      '飛ぶ薬', '冷たいの', '野菜売', '草売', 'クサ売', 'パケ',
+      // 犯罪・売買春・未成年関連
+      '殺す', 'ころす', '死ね', 'しね', '爆破', '殺人', '強盗',
+      '売春', '買春', '援交', '援助交際', 'パパ活', 'サポ募集', '割り切り', 'ホ別',
+      '児童ポルノ', 'ロリ', 'ショタ', '小学生', '中学生', '高校生',
+      '闇バイト', '受け子', '出し子', '口座売買', '大麻リキッド'
+    ];
+    for (let word of crimeDrugNgWords) {
+      if (normalized.includes(word)) {
+        return '⚠️ 薬物・犯罪・未成年に関わる禁止ワードが含まれているため送信できません';
+      }
+    }
+
+    return null; // 問題なし
+  }
+
+  function showBlockAlert(message) {
+    const alertBox = document.getElementById('block-alert');
+    alertBox.innerText = message;
+    alertBox.style.display = 'block';
+    setTimeout(() => {
+      alertBox.style.display = 'none';
+    }, 3500);
+  }
+
+  function sendMessage() {
+    const input = document.getElementById('msg-input');
+    const text = input.value.trim();
+    if (!text) return;
+
+    const blockReason = checkBlockedContent(text);
+    if (blockReason) {
+      showBlockAlert(blockReason);
+      return;
+    }
+
+    addMessage(text, 'me');
+    input.value = '';
+
+    const typing = document.getElementById('typing');
+    typing.style.display = 'block';
+    setTimeout(() => {
+      typing.style.display = 'none';
+      const reply = dummyReplies[Math.floor(Math.random() * dummyReplies.length)];
+      addMessage(reply, 'partner');
+    }, 1200);
+  }
+
+  function addMessage(text, sender) {
+    const msgBox = document.getElementById('chat-messages');
+    const div = document.createElement('div');
+    div.className = `msg ${sender}`;
+    div.innerText = text;
+    msgBox.appendChild(div);
+    msgBox.scrollTop = msgBox.scrollHeight;
+
+    // 通報時のみ利用する直近10件のメモリ内ログを更新（サーバーには保存しない）
+    recentLogs.push({ sender, text, time: new Date().toISOString() });
+    if (recentLogs.length > 10) recentLogs.shift();
+  }
+
+  function handleNextPartner() {
+    const btn = document.getElementById('btn-next');
+    if (!isNextConfirmed) {
+      isNextConfirmed = true;
+      btn.innerText = '確認';
+      btn.classList.add('confirm');
+      nextConfirmTimer = setTimeout(() => {
+        resetNextButton();
+      }, 3000);
+    } else {
+      resetNextButton();
+      startMatching();
+    }
+  }
+
+  function resetNextButton() {
+    clearTimeout(nextConfirmTimer);
+    isNextConfirmed = false;
+    const btn = document.getElementById('btn-next');
+    btn.innerText = '次へ';
+    btn.classList.remove('confirm');
+  }
+
+  // ★ 通報モーダル操作 ★
+  function openReportModal() {
+    document.getElementById('report-modal').classList.add('active');
+  }
+
+  function closeReportModal() {
+    document.getElementById('report-modal').classList.remove('active');
+  }
+
+  function submitReport(reason) {
+    closeReportModal();
+    // 本番ではここで Supabase へ reason と recentLogs（直近数件）を送信する
+    console.log('通報送信データ（テスト）:', { reason, recentLogs });
+    alert(`「${reason}」で通報を受け付けました。\n安全のためチャットを終了します。`);
+    recentLogs = [];
+    resetNextButton();
+    goScreen('screen-profile');
+  }
+
+  function leaveChat() {
+    if (confirm('チャットを終了してトップに戻りますか？')) {
+      recentLogs = [];
+      resetNextButton();
+      goScreen('screen-profile');
+    }
+  }
+</script>
+</body>
+</html>
